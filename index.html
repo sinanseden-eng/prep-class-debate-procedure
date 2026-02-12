@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The Great Debate: Role Manager</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #f1f5f9; }
+        h1, h2, h3, .title-font { font-family: 'Oswald', sans-serif; text-transform: uppercase; }
+        
+        /* Active Role Highlight */
+        .role-active {
+            box-shadow: 0 0 0 4px #fbbf24, 0 0 20px rgba(251, 191, 36, 0.5) !important;
+            transform: scale(1.02);
+            z-index: 10;
+            transition: all 0.3s ease;
+        }
+        
+        .role-inactive {
+            opacity: 0.6;
+            filter: grayscale(0.5);
+            transition: all 0.3s ease;
+        }
+
+        .role-card {
+            transition: all 0.3s ease;
+        }
+
+        /* Custom Scrollbar for name lists if they get too long */
+        .name-list::-webkit-scrollbar { width: 4px; }
+        .name-list::-webkit-scrollbar-track { background: transparent; }
+        .name-list::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col text-slate-800">
+
+    <!-- Top Control Bar / Phase Tracker -->
+    <div class="bg-slate-900 text-white sticky top-0 z-50 shadow-xl border-b-4 border-yellow-500">
+        <div class="max-w-7xl mx-auto px-4 py-4 flex flex-col md:flex-row justify-between items-center gap-4">
+            <div>
+                <h1 class="text-2xl tracking-wider text-yellow-400">The Great Debate</h1>
+                <p class="text-sm text-slate-300 font-medium">Motion: "Countries make more progress when they compete."</p>
+            </div>
+            
+            <div class="flex items-center gap-4 bg-slate-800 p-2 rounded-xl border border-slate-700">
+                <button onclick="prevPhase()" class="px-3 py-2 bg-slate-700 hover:bg-slate-600 rounded-lg transition" title="Previous Phase">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path></svg>
+                </button>
+                
+                <div class="text-center min-w-[250px]">
+                    <div id="phase-title" class="title-font text-xl text-white tracking-wide">Setup: Assign Roles</div>
+                    <div id="phase-time" class="text-sm text-yellow-400 font-bold">Add students to teams below</div>
+                </div>
+
+                <button onclick="nextPhase()" class="px-4 py-2 bg-yellow-500 hover:bg-yellow-400 text-slate-900 font-bold rounded-lg shadow transition flex items-center gap-2">
+                    Next <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
+                </button>
+            </div>
+
+            <button onclick="clearAllData()" class="text-xs text-slate-400 hover:text-red-400 underline transition">
+                Reset All Names
+            </button>
+        </div>
+    </div>
+
+    <!-- Main Board -->
+    <div class="flex-grow p-4 md:p-8 max-w-[1600px] mx-auto w-full grid md:grid-cols-2 gap-8">
+        
+        <!-- TEAM PROPOSITION (Blue) -->
+        <div class="bg-blue-50 border-2 border-blue-200 rounded-3xl p-6 shadow-lg">
+            <div class="text-center mb-6 border-b-2 border-blue-200 pb-4">
+                <h2 class="text-4xl text-blue-700 tracking-widest font-black">Proposition</h2>
+                <p class="text-blue-600 font-medium uppercase text-sm mt-1">Pro-Competition</p>
+            </div>
+
+            <div class="space-y-4" id="prop-container">
+                <!-- Roles injected via JS -->
+            </div>
+        </div>
+
+        <!-- TEAM OPPOSITION (Red) -->
+        <div class="bg-rose-50 border-2 border-rose-200 rounded-3xl p-6 shadow-lg">
+            <div class="text-center mb-6 border-b-2 border-rose-200 pb-4">
+                <h2 class="text-4xl text-rose-700 tracking-widest font-black">Opposition</h2>
+                <p class="text-rose-600 font-medium uppercase text-sm mt-1">Anti-Competition / Pro-Cooperation</p>
+            </div>
+
+            <div class="space-y-4" id="opp-container">
+                <!-- Roles injected via JS -->
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // --- DATA STRUCTURES ---
+        
+        const roles = [
+            { 
+                id: 'openers', 
+                name: 'The Openers', 
+                desc: 'Reads the main idea and says clearly why your team is right.', 
+                size: '1-2 Students',
+                propExample: 'We believe competition is good because it makes people work harder. Without it, nobody would try to be the best.',
+                oppExample: 'We believe competition is bad because it creates too much stress. It is better to work together as a team.'
+            },
+            { 
+                id: 'factDrop', 
+                name: 'The Fact-Drop Squad', 
+                desc: 'Reads "Killer Facts" from your notes to prove your point.', 
+                size: '4-6 Students',
+                propExample: 'According to our research, competition in sports helps athletes break world records every year.',
+                oppExample: 'Did you know that stress from competition can cause serious health problems for students?'
+            },
+            { 
+                id: 'inquisitors', 
+                name: 'The Inquisitors', 
+                desc: 'Asks the other team a difficult question.', 
+                size: '2-3 Students',
+                propExample: 'If we stop competing, how will we know who is the best person for a difficult job?',
+                oppExample: 'Is winning really worth it if people get hurt or feel unhappy along the way?'
+            },
+            { 
+                id: 'shieldWall', 
+                name: 'The Shield Wall', 
+                desc: 'Listens to the question and gives a good answer.', 
+                size: '2-3 Students',
+                propExample: 'We can have competition without hurting people. It pushes us to find new solutions.',
+                oppExample: 'We can find the best person by looking at their skills, not just by making them fight against others.'
+            },
+            { 
+                id: 'closers', 
+                name: 'The Closers', 
+                desc: 'Ends the debate by repeating the most important idea.', 
+                size: '1-2 Students',
+                propExample: 'In conclusion, competition is the engine of progress. Please vote for Proposition.',
+                oppExample: 'In conclusion, cooperation builds a safer and happier world. Please vote for Opposition.'
+            }
+        ];
+
+        const phases = [
+            { title: "Setup: Assign Roles", time: "Type names into the boxes below", active: [] },
+            { title: "Phase 1: Opening Arguments", time: "2 Minutes", active: ['prop-openers'] },
+            { title: "Phase 1: Opening Arguments", time: "2 Minutes", active: ['opp-openers'] },
+            { title: "Phase 2: The Evidence Drop", time: "3 Minutes", active: ['prop-factDrop'] },
+            { title: "Phase 2: The Evidence Drop", time: "3 Minutes", active: ['opp-factDrop'] },
+            { title: "Phase 3: Crossfire (Round 1)", time: "Prop Asks, Opp Answers", active: ['prop-inquisitors', 'opp-shieldWall'] },
+            { title: "Phase 3: Crossfire (Round 2)", time: "Opp Asks, Prop Answers", active: ['opp-inquisitors', 'prop-shieldWall'] },
+            { title: "Phase 4: Closing Statements", time: "2 Minutes", active: ['opp-closers'] },
+            { title: "Phase 4: Closing Statements", time: "2 Minutes", active: ['prop-closers'] },
+            { title: "The Verdict", time: "Blind Vote: Who had better arguments?", active: [] }
+        ];
+
+        let currentPhaseIndex = 0;
+        
+        // State for student names: { "prop-openers": ["Alice", "Bob"], ... }
+        let teamData = JSON.parse(localStorage.getItem('debateTeamData')) || {};
+
+        // --- INITIALIZATION ---
+
+        function init() {
+            renderTeam('prop', 'blue');
+            renderTeam('opp', 'rose');
+            updatePhaseUI();
+        }
+
+        // --- RENDERING ---
+
+        function renderTeam(teamPrefix, colorTheme) {
+            const container = document.getElementById(`${teamPrefix}-container`);
+            container.innerHTML = '';
+
+            const bgColors = {
+                blue: { card: 'bg-white', border: 'border-blue-100', header: 'bg-blue-600', text: 'text-blue-700', badge: 'bg-blue-100 text-blue-800 border-blue-200' },
+                rose: { card: 'bg-white', border: 'border-rose-100', header: 'bg-rose-600', text: 'text-rose-700', badge: 'bg-rose-100 text-rose-800 border-rose-200' }
+            };
+            const c = bgColors[colorTheme];
+
+            roles.forEach(role => {
+                const roleId = `${teamPrefix}-${role.id}`;
+                const names = teamData[roleId] || [];
+                const exampleText = teamPrefix === 'prop' ? role.propExample : role.oppExample;
+
+                const card = document.createElement('div');
+                card.id = `card-${roleId}`;
+                card.className = `role-card ${c.card} border-2 ${c.border} rounded-xl overflow-hidden shadow-sm flex flex-col md:flex-row`;
+
+                card.innerHTML = `
+                    <!-- Role Info -->
+                    <div class="md:w-1/3 border-b md:border-b-0 md:border-r ${c.border} bg-slate-50 flex flex-col relative">
+                        <div class="${c.header} text-white text-xs font-bold uppercase tracking-wider px-3 py-1">${role.size}</div>
+                        <div class="p-4 flex flex-col h-full">
+                            <h3 class="title-font text-xl ${c.text} mb-1">${role.name}</h3>
+                            <p class="text-xs text-slate-500 leading-tight mb-4">${role.desc}</p>
+                            
+                            <div class="bg-white p-3 rounded-lg border border-slate-200 mt-auto shadow-sm">
+                                <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">💬 Example:</span>
+                                <p class="text-xs text-slate-700 italic leading-snug">"${exampleText}"</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Input & Names -->
+                    <div class="md:w-2/3 p-4 flex flex-col bg-white">
+                        <form onsubmit="addName(event, '${roleId}')" class="flex gap-2 mb-3">
+                            <input type="text" id="input-${roleId}" placeholder="Enter student name..." class="flex-grow text-sm px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-${colorTheme}-400 bg-slate-50" autocomplete="off">
+                            <button type="submit" class="bg-slate-800 hover:bg-slate-700 text-white px-3 py-2 rounded-lg text-sm font-bold transition">+</button>
+                        </form>
+                        
+                        <div class="flex-grow">
+                            <div class="flex flex-wrap gap-2 name-list max-h-[100px] overflow-y-auto items-start content-start" id="list-${roleId}">
+                                ${names.map((name, index) => `
+                                    <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-sm font-semibold border ${c.badge} shadow-sm group">
+                                        ${name}
+                                        <button onclick="removeName('${roleId}', ${index})" class="text-slate-400 group-hover:text-red-500 transition focus:outline-none ml-1">
+                                            &times;
+                                        </button>
+                                    </span>
+                                `).join('')}
+                                ${names.length === 0 ? `<span class="text-xs text-slate-400 italic mt-2 inline-block">No students assigned yet.</span>` : ''}
+                            </div>
+                        </div>
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        // --- ACTIONS ---
+
+        function addName(e, roleId) {
+            e.preventDefault();
+            const input = document.getElementById(`input-${roleId}`);
+            const name = input.value.trim();
+            
+            if (name) {
+                if (!teamData[roleId]) teamData[roleId] = [];
+                teamData[roleId].push(name);
+                saveData();
+                
+                // Re-render specifically the team this role belongs to
+                const teamPrefix = roleId.split('-')[0];
+                const colorTheme = teamPrefix === 'prop' ? 'blue' : 'rose';
+                renderTeam(teamPrefix, colorTheme);
+                
+                // Keep input focused for quick typing
+                document.getElementById(`input-${roleId}`).focus();
+                
+                // Re-apply active state if needed
+                applyPhaseStyles();
+            }
+        }
+
+        function removeName(roleId, index) {
+            teamData[roleId].splice(index, 1);
+            saveData();
+            
+            const teamPrefix = roleId.split('-')[0];
+            const colorTheme = teamPrefix === 'prop' ? 'blue' : 'rose';
+            renderTeam(teamPrefix, colorTheme);
+            applyPhaseStyles();
+        }
+
+        function saveData() {
+            localStorage.setItem('debateTeamData', JSON.stringify(teamData));
+        }
+
+        function clearAllData() {
+            if (confirm("Are you sure you want to delete all assigned names? This cannot be undone.")) {
+                teamData = {};
+                saveData();
+                init();
+            }
+        }
+
+        // --- PHASE TRACKER LOGIC ---
+
+        function updatePhaseUI() {
+            const phase = phases[currentPhaseIndex];
+            document.getElementById('phase-title').textContent = phase.title;
+            document.getElementById('phase-time').textContent = phase.time;
+            applyPhaseStyles();
+        }
+
+        function applyPhaseStyles() {
+            const phase = phases[currentPhaseIndex];
+            const allCards = document.querySelectorAll('.role-card');
+            
+            // Reset all
+            allCards.forEach(card => {
+                card.classList.remove('role-active', 'role-inactive');
+            });
+
+            if (phase.active.length === 0) {
+                // Setup or Verdict phase - everything is normal
+                return;
+            }
+
+            // Apply active/inactive
+            allCards.forEach(card => {
+                const cardId = card.id.replace('card-', '');
+                if (phase.active.includes(cardId)) {
+                    card.classList.add('role-active');
+                } else {
+                    card.classList.add('role-inactive');
+                }
+            });
+            
+            // Scroll to the active card smoothly if it exists
+            if (phase.active.length > 0) {
+                const firstActive = document.getElementById(`card-${phase.active[0]}`);
+                if (firstActive) {
+                    firstActive.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }
+            }
+        }
+
+        function nextPhase() {
+            if (currentPhaseIndex < phases.length - 1) {
+                currentPhaseIndex++;
+                updatePhaseUI();
+            }
+        }
+
+        function prevPhase() {
+            if (currentPhaseIndex > 0) {
+                currentPhaseIndex--;
+                updatePhaseUI();
+            }
+        }
+
+        // Run on load
+        init();
+
+    </script>
+</body>
+</html>
